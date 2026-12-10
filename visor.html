@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visor de modelos · Virtua Racing</title>
+<style>
+  :root { --fondo:#0d1420; --panel:#151f30; --borde:#2a3a55; --texto:#dfe7f3; --tenue:#8a9ab3; --cian:#3fd0ff; --amarillo:#ffd23f; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--fondo); color:var(--texto); font:13px/1.4 system-ui,Segoe UI,sans-serif; }
+  #app { display:flex; height:100%; }
+  #lado { width:300px; flex:none; overflow-y:auto; background:var(--panel); border-right:1px solid var(--borde); padding:12px; }
+  #escena { position:relative; flex:1; min-width:0; }
+  canvas { display:block; width:100%; height:100%; }
+  canvas.pixel { image-rendering:pixelated; }
+  h1 { font-size:15px; margin:0 0 2px; color:var(--cian); }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--tenue); margin:16px 0 6px; border-top:1px solid var(--borde); padding-top:10px; }
+  .sub { color:var(--tenue); font-size:12px; }
+  label { display:block; margin:6px 0 2px; color:var(--tenue); font-size:12px; }
+  select, button, input[type=range] { width:100%; }
+  select, button { background:#0f1826; color:var(--texto); border:1px solid var(--borde); border-radius:4px; padding:5px 6px; font:inherit; }
+  button { cursor:pointer; } button:hover { border-color:var(--cian); }
+  button.activo { background:#163049; border-color:var(--cian); color:#fff; }
+  .fila { display:flex; gap:6px; } .fila > * { flex:1; }
+  .chk { display:flex; align-items:center; gap:6px; margin:5px 0; color:var(--texto); }
+  .chk input { margin:0; }
+  .valor { float:right; color:var(--amarillo); }
+  .slot { border:1px solid var(--borde); border-radius:6px; padding:8px; margin-top:8px; }
+  .slot b { color:var(--amarillo); }
+  .rotulo { position:absolute; top:10px; padding:8px 12px; background:rgba(8,12,20,.78); border:1px solid var(--borde); border-radius:6px; pointer-events:none; }
+  .rotulo .plat { font-weight:700; color:var(--cian); letter-spacing:.05em; }
+  .rotulo .num { font-size:26px; font-weight:800; color:var(--amarillo); line-height:1.1; }
+  .rotulo .det { color:var(--tenue); font-size:12px; }
+  #aviso { position:absolute; bottom:8px; left:10px; color:var(--tenue); font-size:11px; pointer-events:none; }
+  #planos, #tomas { margin:6px 0 0; padding:0; list-style:none; }
+  #planos li, #tomas li { display:flex; gap:4px; align-items:center; margin:3px 0; }
+  #planos li span, #tomas li span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #planos li button, #tomas li button { width:auto; padding:2px 6px; }
+  #tomas li button.si { border-color:var(--amarillo); color:var(--amarillo); }
+  #grabar.activo { background:#4a1020; border-color:#ff5a6a; }
+  input[type=number] { background:#0f1826; color:var(--texto); border:1px solid var(--borde); border-radius:4px; padding:4px; font:inherit; }
+  .marca { display:flex; align-items:center; gap:8px; margin:0 0 10px; color:var(--texto); text-decoration:none; }
+  .marca img { width:44px; height:44px; border-radius:50%; }
+  .marca small { color:var(--tenue); }
+  .marca:hover b { color:var(--cian); }
+  #sello { position:absolute; right:10px; bottom:8px; width:40px; opacity:.85; pointer-events:none; display:none; border-radius:50%; }
+  .calco { position:absolute; pointer-events:none; image-rendering:pixelated; display:none; }
+  #objetos { margin:6px 0 0; padding:0; list-style:none; }
+  #objetos li { display:flex; gap:4px; align-items:center; margin:3px 0; padding:2px 4px; border:1px solid transparent; border-radius:4px; cursor:pointer; }
+  #objetos li.sel { border-color:var(--cian); background:#163049; }
+  #objetos li span { flex:1; }
+  #objetos li button { width:auto; padding:2px 6px; }
+  .pinta { margin-top:8px; }
+  .pinta summary { cursor:pointer; color:var(--texto); }
+  .muestras { display:grid; grid-template-columns:repeat(3, 1fr); gap:4px; margin-top:6px; }
+  .muestras .m { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--tenue); border:1px solid transparent; border-radius:4px; padding:1px; }
+  .muestras .m.pintado { border-color:var(--amarillo); }
+  .muestras .m.brilla { border-color:var(--cian); background:#163049; }
+  .muestras input[type=color] { width:26px; height:20px; padding:0; border:1px solid var(--borde); background:none; cursor:pointer; }
+  .ref { width:100%; image-rendering:pixelated; margin-top:6px; border:1px solid var(--borde); border-radius:4px; }
+  #error { display:none; position:absolute; inset:0; padding:40px; color:#ff8080; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="lado">
+    <a class="marca" href="https://www.youtube.com/@ludoanalisiscrucial" target="_blank" rel="noopener" title="LudoAnálisis Crucial en YouTube">
+      <img src="logo_lc.png" alt="LudoAnálisis Crucial"><span><b>LudoAnálisis Crucial</b><br><small>análisis técnico retro</small></span></a>
+    <h1>Visor de modelos 3D</h1>
+    <div class="sub">Virtua Racing · Mega Drive (SVP) frente a Super Nintendo (Super FX 2). Todo se lee de tus ROMs.</div>
+    <button id="olvidar" style="margin-top:6px" title="Borra las ROMs guardadas en este navegador y vuelve a pedirlas">Cambiar las ROMs</button>
+
+    <h2>Vista</h2>
+    <div class="fila"><button id="v1">Uno</button><button id="v2">Lado a lado</button></div>
+    <div id="slots"></div>
+
+    <h2>Dibujo</h2>
+    <div class="fila"><button data-modo="caras">Caras</button><button data-modo="ambas">Caras + aristas</button><button data-modo="aristas">Aristas</button></div>
+    <div class="chk"><input type="checkbox" id="damero" checked><span>Damero de Mega Drive</span></div>
+    <div class="chk"><input type="checkbox" id="luz"><span>Sombreado de ayuda (no es de la consola)</span></div>
+    <div class="chk"><input type="checkbox" id="sonado"><span>Pintado soñado: barniz, cromo, goma, brillos y reflejos con los mismos polígonos (no es de la consola)</span></div>
+    <div class="chk"><input type="checkbox" id="lowres"><span>Resolución de consola (224 líneas)</span></div>
+    <div style="display:none"><div class="chk"><input type="checkbox" id="cielo"><span>Cielo del juego detrás (plano B de Mega Drive / BG2 de Super Nintendo)</span></div>
+    <label>Desenfoque del cielo <span class="valor" id="vDes">0.6</span></label>
+    <input type="range" id="desenfoque" min="0" max="4" step="0.1" value="0.6"></div>
+    <label>Encuadre</label>
+    <select id="encuadre">
+      <option value="libre">Libre (toda la ventana)</option>
+      <option value="43">4:3, como se veía en la tele (256×224 estirado)</option>
+      <option value="87">8:7, píxel cuadrado (256×224 tal cual)</option>
+    </select>
+    <div class="chk"><input type="checkbox" id="selloChk"><span>Logo del canal en la imagen</span></div>
+    <div class="chk"><input type="checkbox" id="rotChk" checked><span>Rótulos con las caras (quitar para grabar)</span></div>
+    <div class="chk"><input type="checkbox" id="platChk" checked><span>Vídeos y fotos con «MEGA DRIVE» / «SUPER NINTENDO» arriba</span></div>
+    <label>Despiece <span class="valor" id="vExp">0</span></label>
+    <input type="range" id="explota" min="0" max="1.5" step="0.01" value="0">
+    <label>Fondo</label>
+    <select id="fondo"><option value="#0d1420">Azul noche</option><option value="#000000">Negro</option><option value="#f4f1e8">Papel</option><option value="#00b140">Verde (croma)</option></select>
+
+    <h2>Cámara</h2>
+    <div class="chk"><input type="checkbox" id="giro"><span>Giro automático</span></div>
+    <label>Velocidad de giro <span class="valor" id="vGiro">2</span></label>
+    <input type="range" id="velGiro" min="0.2" max="10" step="0.1" value="2">
+    <label>Campo de visión <span class="valor" id="vFov">35</span></label>
+    <input type="range" id="fov" min="10" max="80" step="1" value="35">
+    <div class="fila" style="margin-top:6px"><button id="encuadrar">Encuadrar</button><button id="frente">Frente</button><button id="lateral">Lado</button><button id="arriba">Arriba</button></div>
+    <div class="chk" style="margin-top:10px"><input type="checkbox" id="paseo"><span><b>Paseo</b>: moverse por dentro</span></div>
+    <div id="cajaPaseo" style="display:none">
+      <div class="chk"><input type="checkbox" id="suelo" checked><span>Pegado al suelo (a la altura del coche)</span></div>
+      <label>Altura de la cámara <span class="valor" id="vAlt">1</span></label>
+      <input type="range" id="altura" min="0.2" max="20" step="0.1" value="1">
+      <label>Velocidad <span class="valor" id="vVel">1</span></label>
+      <input type="range" id="velPaseo" min="0.1" max="8" step="0.1" value="1">
+      <div class="sub">Al activarlo bajas al punto que estabas mirando (antes, con el botón derecho, lleva el centro de giro a la curva que quieras). W A S D o flechas para avanzar y girar · Mayúsculas, más rápido · Q y E, bajar y subir · arrastra para mirar · rueda para avanzar.</div>
+    </div>
+
+    <h2>Escena: coches y pit stop</h2>
+    <div class="sub">Con un circuito cargado. Cada consola pone su coche y su pit stop en el mismo sitio.</div>
+    <div class="fila" style="margin-top:6px"><button id="masCoche">＋ Coche</button><button id="masPit">＋ Coche con pit stop</button></div>
+    <ul id="objetos"></ul>
+    <div id="cajaObjeto" style="display:none">
+      <label>Giro del coche elegido <span class="valor" id="vRot">0°</span></label>
+      <input type="range" id="rotObj" min="0" max="359" step="1" value="0">
+      <div class="chk"><input type="checkbox" id="pitPlay"><span>Animar el pit stop</span></div>
+      <div class="chk"><input type="checkbox" id="conducir"><span><b>Conducir</b> el coche elegido (W/S o ↑/↓ acelerar y frenar, A/D o ←/→ girar)</span></div>
+      <label>Cámara de persecución: distancia <span class="valor" id="vDist">1</span></label>
+      <input type="range" id="distCam" min="0.3" max="4" step="0.05" value="1">
+      <label>Altura de la cámara <span class="valor" id="vAltC">1</span></label>
+      <input type="range" id="altCam" min="0.1" max="4" step="0.05" value="1">
+    </div>
+    <label>Tamaño de los coches <span class="valor" id="vEsc">1</span></label>
+    <input type="range" id="escObj" min="0.25" max="3" step="0.05" value="1">
+    <div class="sub">Ctrl + clic en el suelo lleva ahí el coche elegido. Tamaño 1 = el medido: los objetos de Mega Drive van 16 veces más finos que su pista; el coche de Super Nintendo ya está a escala de la suya.</div>
+
+    <div style="display:none"><input type="checkbox" id="calco"><input type="range" id="opCalco" min="0" max="1" step="0.05" value="0.5"><span id="vCalco"></span></div>
+
+    <h2>Planos</h2>
+    <button id="guardar">★ Guardar plano</button>
+    <ul id="planos"></ul>
+    <div class="fila" style="margin-top:6px"><button id="descargar">⬇ Descargar planos</button><button id="copiar">Copiar</button></div>
+    <div class="sub" style="margin-top:6px">Los planos se quedan en este navegador. Sirven para volver a un encuadre y para los viajes de abajo.</div>
+
+    <h2>Tomas</h2>
+    <button id="grabar">⏺ Grabar toma</button>
+    <div class="sub">Graba lo que hagas (girar, pasear, conducir, montar el circuito trozo a trozo, el pit stop) para repetirlo después con ▶. Pulsa <b>V</b> mientras se repite y sale en vídeo.</div>
+    <label>Viaje de un plano a otro (la cámara va suave del primero al segundo)</label>
+    <div class="fila"><select id="viajeA"></select><select id="viajeB"></select></div>
+    <div class="fila" style="margin-top:4px"><input type="number" id="viajeSeg" value="4" min="0.5" step="0.5" title="Segundos"><button id="viaje">↔ Crear viaje</button></div>
+    <ul id="tomas"></ul>
+    <button id="descTomas" style="display:none"></button>
+    <div class="sub" style="margin-top:6px"><b>Tomas encadenadas:</b> pulsa «⏺ Grabar toma» y luego ▶ en un viaje: el vuelo entra en la grabación y, cuando acaba, sigue grabando lo que hagas (fondo, damero, modo, pintado, giro…) hasta «⏹ Parar».</div>
+
+    <h2>Notas</h2>
+    <div class="sub">Arrastra para girar, rueda para acercar, botón derecho para desplazar. <b>V</b> graba un vídeo (.webm) de lo que se ve y <b>P</b> saca una foto (.png); los dos van a tu carpeta de descargas. Colores reales: los de la memoria de color en carrera, que están en las propias ROMs. El coche de la carrera de Mega Drive es un modelo de 48 caras con la librea ya pintada; el de 279 caras no sale al correr. «Pintar a mano» sirve para probar colores (<b>Alt + clic</b> en una cara abre su color). El encuadre 4:3 supone que el juego proyecta para píxeles cuadrados de 256×224 y la tele lo estira un 17 % a lo ancho.</div>
+  </div>
+  <div id="escena">
+    <div id="rot0" class="rotulo"></div>
+    <div id="rot1" class="rotulo"></div>
+    <img id="calco0" class="calco" alt=""><img id="calco1" class="calco" alt="">
+    <img id="sello" src="logo_lc.png" alt="">
+    <div id="aviso"></div>
+    <div id="error"></div>
+  </div>
+</div>
+
+<script src="roms.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const D = await window.cargarDatos();
+const MOD = Object.fromEntries(D.modelos.map(m => [m.id, m]));
+const $ = id => document.getElementById(id);
+const PLAT = { md: 'MEGA DRIVE', sn: 'SUPER NINTENDO' };
+const TAM = 4; // tamaño al que se ajusta cada modelo
+
+// ---------- estado ----------
+const E = {
+  vista: 2, modo: 'caras', damero: true, luz: false, lowres: false, explota: 0, fondo: '#0d1420',
+  giro: false, velGiro: 2, fov: 35, cielo: false, desenfoque: 0.6, encuadre: 'libre',
+  paseo: false, suelo: true, altura: 1, velPaseo: 1, sello: false, calco: false, opCalco: 0.5,
+  // coches puestos en el circuito: x, z en coordenadas del visor, giro en grados; pit = con su pit stop
+  escena: { objs: [], sel: -1, escala: 1, pitPlay: false, conducir: false, dist: 1, alt: 1, fotograma: 0 },
+  pinta: {}, // colores pintados a mano: { clave del modelo: { índice: '#rrggbb' } }
+  slots: [ { id: 'md_coche_carrera', nivel: 0, fotograma: 0, hasta: 9999, colores: 'auto', girar: 0 },
+           { id: 'sn_coche_156', nivel: 0, fotograma: 0, hasta: 9999, colores: 'auto', girar: 0 } ],
+};
+
+// ---------- colores ----------
+function hex(h) { return [parseInt(h.slice(1,3),16)/255, parseInt(h.slice(3,5),16)/255, parseInt(h.slice(5,7),16)/255]; }
+function hsv(h, s, v) { const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; }
+const falso = (i, plat) => plat === 'md' ? hsv((i * 0.618 + 0.05) % 1, 0.55, 0.95) : hsv((i * 0.618) % 1, 0.55, 0.92);
+function opcionesColor(m) {
+  const o = [['auto', m.plat === 'sn' ? 'Reales (CGRAM en carrera, fila 0)' : m.circuito ? 'Reales (paleta del circuito)' : 'Reales (CRAM en carrera, línea 0)'],
+             ['falsos', 'Falsos: un tono por índice (para distinguir piezas)']];
+  if (m.plat === 'md') for (const [n, p] of Object.entries(D.paletas_md)) for (let l = 0; l < 4; l++) o.push([n + '|' + l, `${n}, línea ${l}`]);
+  else for (const [n, p] of Object.entries(D.paletas_sn)) for (let l = 0; l < 16; l++) o.push(['sn:' + n + '|' + l, `${n}, fila ${l}`]);
+  return o;
+}
+// ---------- pintar a mano ----------
+// El coche de Mega Drive, su carrocería y sus ruedas comparten pintura (en carrera son el mismo coche).
+const clavePinta = m => /^md_(coche$|coche279|carroceria|rueda)/.test(m.id) ? 'md_coche' : m.id;
+const idxPinta = (m, i) => m.plat === 'sn' ? (i & 15) : i;
+// Librea del coche del jugador, a ojo sobre la captura de la parrilla (rojo, granate y blanco). Retocable.
+const LIBREA_JUGADOR = { 9: '#910000', 10: '#480000', 11: '#ffffff', 12: '#480000', 13: '#ffffff', 14: '#b6b6b6' };
+try { E.pinta = JSON.parse(localStorage.getItem('vr_pinta') || '{}'); } catch (e) {}
+if (!E.pinta.md_coche) E.pinta.md_coche = { ...LIBREA_JUGADOR };
+function guardarPinta() { try { localStorage.setItem('vr_pinta', JSON.stringify(E.pinta)); } catch (e) {} }
+function fnColor(m, sel) {
+  const base = fnColorBase(m, sel), o = E.pinta[clavePinta(m)];
+  if (sel === 'falsos' || !o || !Object.keys(o).length) return base;
+  const P = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, hex(v)]));
+  return i => P[idxPinta(m, i)] || base(i);
+}
+function fnColorBase(m, sel) {
+  if (sel === 'falsos') return i => falso(i, m.plat);
+  if (m.plat === 'md') {
+    if (sel === 'auto') sel = m.circuito ? null : (m.colores || 'CRAM en carrera|0');
+    const pal = sel ? D.paletas_md[sel.split('|')[0]][+sel.split('|')[1]] : m.paleta[0];
+    const P = pal.map(hex); return i => P[i];
+  }
+  // Super Nintendo: el byte de color es el de Mega Drive; el Super FX pinta el nibble bajo con una fila de la CGRAM
+  let n = 'CGRAM en carrera', f = 0;
+  if (sel && sel.startsWith('sn:')) { [n, f] = sel.slice(3).split('|'); f = +f; }
+  const P = D.paletas_sn[n][f].map(hex); return i => P[i & 15];
+}
+
+// ---------- caras de cada modelo ----------
+// cara = { c1, c2, v:[[x,y,z]…], trozo }
+function carasMD(lista, trozo) { // detrás de los vértices puede venir la clase del pintado soñado (roms.js)
+  return lista.map(f => { const nv = (f[1] & 0x10) ? 3 : 4, v = []; for (let k = 0; k < nv; k++) v.push([f[2+3*k], f[3+3*k], f[4+3*k]]); return { c1: f[0] >> 4, c2: f[0] & 15, fl: f[1], v, trozo, clase: f[2+3*nv] || 0, librea: f[3+3*nv] }; });
+}
+// ---------- pintado soñado: mismos polígonos, sin texturas; solo color, barniz, metal y luz ----------
+// devuelve [r, g, b, metal, brillo, barniz, luz propia]
+function sonar(k, clase) {
+  if (clase === 1) return [0.07, 0.07, 0.075, 0, 0.25, 0.1, 0];        // neumático
+  if (clase === 2) return [0.80, 0.82, 0.86, 1, 0.85, 0, 0];           // llanta plateada
+  if (clase === 3) return [0.88, 0.89, 0.93, 1, 0.97, 0, 0];           // escape cromado
+  if (clase === 4) return (k[0] + k[1] + k[2]) / 3 > 0.45 ? [1, 0.86, 0.35, 0, 0, 0, 1] : [1, 0.38, 0.06, 0, 0, 0, 1]; // llama: núcleo amarillo, borde naranja
+  if (clase === 5) return [k[0], k[1], k[2], 0, 0.05, 0, 0];           // polvo
+  const [r, g, b] = k, mx = Math.max(r, g, b), mn = Math.min(r, g, b), sat = mx ? (mx - mn) / mx : 0, lum = 0.3 * r + 0.59 * g + 0.11 * b;
+  if (r > 0.2 && r > 1.5 * g && r > 1.5 * b) { const f = Math.max(0.6, Math.min(1.1, r / 0.57)); return [0.86 * f, 0.03 * f, 0.04 * f, 0, 0.9, 1, 0]; } // rojo Ferrari
+  if (sat < 0.25) {
+    if (lum > 0.6) return [0.93, 0.93, 0.91, 0, 0.85, 1, 0];           // blanco perla
+    if (lum < 0.12) return [0.05, 0.05, 0.055, 0, 0.5, 0.4, 0];        // negro satinado
+    return [r * 0.8, g * 0.8, b * 0.85, 0.35, 0.7, 0.6, 0];            // gris metalizado
+  }
+  return [r, g, b, 0, 0.8, 0.9, 0];                                    // otro color, con barniz
+}
+function carasSN(n, trozo = 0) { return n.c.map(c => ({ c1: c[0], c2: c[0], v: c.slice(1).map(i => [n.v[3*i], n.v[3*i+1], n.v[3*i+2]]), trozo })); }
+const carasDe = (m, p, k) => m.plat === 'sn' ? carasSN(p, k) : carasMD(p, k);
+// niveles: en Super Nintendo un modelo por nivel; en Mega Drive, una lista de partes por nivel
+const carasNivel = (m, n) => m.plat === 'sn' ? carasSN(n) : n.flatMap(p => carasMD(p, 0));
+function caras(m, s) {
+  if (m.niveles) return carasNivel(m, m.niveles[Math.min(s.nivel, m.niveles.length - 1)]);
+  if (m.animacion) return carasDe(m, m.partes[Math.min(s.fotograma, m.partes.length - 1)], 0);
+  return m.partes.flatMap((p, k) => carasDe(m, p, k));
+}
+const cajaCache = {};
+function caja(m) { // centro y escala comunes a todas las versiones del modelo (que no bailen al cambiar nivel o fotograma)
+  if (cajaCache[m.id]) return cajaCache[m.id];
+  const todas = m.niveles ? carasNivel(m, m.niveles[0]) : m.partes.flatMap(p => carasDe(m, p, 0));
+  const mn = [1e9,1e9,1e9], mx = [-1e9,-1e9,-1e9];
+  for (const f of todas) for (const v of f.v) for (let i = 0; i < 3; i++) { mn[i] = Math.min(mn[i], v[i]); mx[i] = Math.max(mx[i], v[i]); }
+  const c = mn.map((a, i) => (a + mx[i]) / 2), esc = TAM / Math.max(mx[0]-mn[0], mx[1]-mn[1], mx[2]-mn[2], 1);
+  return cajaCache[m.id] = { c, esc };
+}
+function estadisticas(m, cs) {
+  const n = cs.length, tri = cs.filter(f => f.v.length === 3).length;
+  const vert = m.plat === 'sn' ? new Set(cs.flatMap(f => f.v.map(v => v.join(',')))).size : cs.reduce((a, f) => a + f.v.length, 0);
+  const dam = m.plat === 'md' ? cs.filter(f => f.c1 !== f.c2).length : 0;
+  const hastaTrozo = []; // caras acumuladas hasta cada trozo (circuitos)
+  if (m.circuito) { let a = 0; m.partes.forEach((p, k) => { a += m.plat === 'sn' ? p.c.length : p.length; hastaTrozo[k] = a; }); }
+  return { n, tri, cua: n - tri, vert, dam, hastaTrozo };
+}
+
+// ---------- shaders ----------
+const VS = `
+attribute vec3 c1; attribute vec3 c2; attribute vec3 centro; attribute vec3 nrm; attribute float trozo;
+attribute vec3 ks; attribute vec4 mt;
+uniform float explota; uniform float hasta;
+varying vec3 v1; varying vec3 v2; varying float oculto; varying float sombra;
+varying vec3 vK; varying vec4 vM; varying vec3 vN; varying vec3 vW;
+void main() {
+  v1 = c1; v2 = c2; oculto = trozo > hasta ? 1.0 : 0.0; vK = ks; vM = mt;
+  vec3 n = normalize(normalMatrix * nrm);
+  sombra = 0.55 + 0.45 * abs(dot(n, normalize(vec3(0.35, 0.6, 1.0))));
+  vec3 p = position + centro * explota;
+  vN = mat3(modelMatrix) * nrm; vW = (modelMatrix * vec4(p, 1.0)).xyz;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+}`;
+const FS_CARAS = `
+uniform float damero; uniform float px; uniform float luz; uniform float sonado;
+varying vec3 v1; varying vec3 v2; varying float oculto; varying float sombra;
+varying vec3 vK; varying vec4 vM; varying vec3 vN; varying vec3 vW;
+vec3 entorno(vec3 r) { // estudio de fotos inventado: cielo claro, horizonte brillante, suelo oscuro y un foco alargado
+  vec3 c = mix(vec3(0.05, 0.05, 0.06), vec3(0.55, 0.6, 0.7), smoothstep(-0.25, 0.05, r.y));
+  c = mix(c, vec3(0.95, 0.97, 1.0), smoothstep(0.05, 0.6, r.y));
+  c += vec3(1.6) * smoothstep(0.94, 0.985, dot(r, normalize(vec3(0.3, 0.75, 0.6))));
+  c += vec3(0.8) * smoothstep(0.96, 0.99, dot(r, normalize(vec3(-0.7, 0.35, -0.4))));
+  return c;
+}
+void main() {
+  if (oculto > 0.5) discard;
+  if (sonado > 0.5) {
+    if (vM.w > 0.0) { gl_FragColor = vec4(vK, 1.0); return; } // llamas: brillan solas
+    vec3 n = normalize(vN), V = normalize(cameraPosition - vW);
+    if (dot(n, V) < 0.0) n = -n;
+    vec3 L1 = normalize(vec3(0.4, 1.0, 0.5)), L2 = normalize(vec3(-0.7, 0.3, -0.5));
+    float metal = vM.x, brillo = vM.y, barniz = vM.z;
+    float dif = 0.22 + 0.8 * max(dot(n, L1), 0.0) + 0.3 * max(dot(n, L2), 0.0);
+    float fres = pow(1.0 - max(dot(n, V), 0.0), 5.0);
+    vec3 env = entorno(reflect(-V, n));
+    float esp = pow(max(dot(n, normalize(L1 + V)), 0.0), mix(6.0, 160.0, brillo));
+    vec3 col = vK * dif * (1.0 - metal);
+    col += env * vK * metal * (0.35 + 0.65 * brillo);
+    col += env * barniz * (0.04 + 0.5 * fres) * brillo;
+    col += vec3(esp) * (0.25 + 0.75 * brillo) * mix(vec3(1.0), vK, metal);
+    gl_FragColor = vec4(col / (1.0 + 0.15 * col), 1.0);
+    return;
+  }
+  vec3 c;
+  if (damero > 0.5) { float k = mod(floor(gl_FragCoord.x / px) + floor(gl_FragCoord.y / px), 2.0); c = k < 0.5 ? v1 : v2; }
+  else c = (v1 + v2) * 0.5;
+  gl_FragColor = vec4(c * mix(1.0, sombra, luz), 1.0);
+}`;
+const FS_LINEAS = `
+uniform vec3 color; varying float oculto;
+void main() { if (oculto > 0.5) discard; gl_FragColor = vec4(color, 1.0); }`;
+const U = { explota: { value: 0 }, damero: { value: 1 }, px: { value: 1 }, luz: { value: 0 }, sonado: { value: 0 } };
+
+// ---------- geometría ----------
+function construir(m, s, norma) { // norma: {c, esc} para meter el modelo en otras coordenadas (coches en el circuito)
+  const cs = caras(m, s), col = fnColor(m, s.colores), colBase = fnColorBase(m, 'auto'), { c, esc } = norma || caja(m);
+  const P = [], A = [], B = [], C = [], N = [], T = [], L = [], LC = [], LT = [], triCol = [], KS = [], MT = [];
+  // la X va al revés que en three.js (si no, «START» se lee «TRATS»): se le da la vuelta
+  const tr = v => [-(v[0] - c[0]) * esc, (v[1] - c[1]) * esc, (v[2] - c[2]) * esc];
+  for (const f of cs) {
+    const v = f.v.map(tr), cen = [0,1,2].map(i => v.reduce((a, p) => a + p[i], 0) / v.length);
+    const a = v[0], b = v[1], d = v[2], u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]], w = [d[0]-a[0], d[1]-a[1], d[2]-a[2]];
+    const n = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]];
+    const k1 = col(f.c1), k2 = col(f.c2);
+    const tris = v.length === 4 ? [[0,1,2],[0,2,3]] : [[0,1,2]];
+    for (const t of tris) triCol.push([f.c1, f.c2]);
+    // con damero, el soñado no mezcla (rojo + azul daría morado): se queda con el color más vivo de los dos
+    const viveza = k => Math.max(...k) - Math.min(...k);
+    // la carrocería del de 279 trae el color de la cara más parecida del coche de carrera (roms.js: libreaCarrera)
+    const [s1, s2] = f.librea === undefined ? [k1, k2] : [colBase(f.librea >> 4), colBase(f.librea & 15)];
+    const so = sonar(viveza(s2) > viveza(s1) + 0.1 ? s2 : s1, f.clase || 0);
+    for (const t of tris) for (const i of t) { P.push(...v[i]); A.push(...k1); B.push(...k2); C.push(...cen); N.push(...n); T.push(f.trozo); KS.push(so[0], so[1], so[2]); MT.push(so[3], so[4], so[5], so[6]); }
+    for (let i = 0; i < v.length; i++) { L.push(...v[i], ...v[(i + 1) % v.length]); LC.push(...cen, ...cen); LT.push(f.trozo, f.trozo); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('c1', new THREE.Float32BufferAttribute(A, 3)); g.setAttribute('c2', new THREE.Float32BufferAttribute(B, 3));
+  g.setAttribute('centro', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('nrm', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('trozo', new THREE.Float32BufferAttribute(T, 1));
+  g.setAttribute('ks', new THREE.Float32BufferAttribute(KS, 3)); g.setAttribute('mt', new THREE.Float32BufferAttribute(MT, 4));
+  const gl = new THREE.BufferGeometry();
+  gl.setAttribute('position', new THREE.Float32BufferAttribute(L, 3));
+  gl.setAttribute('centro', new THREE.Float32BufferAttribute(LC, 3)); gl.setAttribute('trozo', new THREE.Float32BufferAttribute(LT, 1));
+  gl.setAttribute('c1', new THREE.Float32BufferAttribute(new Float32Array(LT.length * 3), 3)); gl.setAttribute('c2', new THREE.Float32BufferAttribute(new Float32Array(LT.length * 3), 3));
+  gl.setAttribute('nrm', new THREE.Float32BufferAttribute(new Float32Array(LT.length * 3).fill(1), 3));
+  gl.setAttribute('ks', new THREE.Float32BufferAttribute(new Float32Array(LT.length * 3), 3)); gl.setAttribute('mt', new THREE.Float32BufferAttribute(new Float32Array(LT.length * 4), 4));
+  const hasta = { value: s.hasta };
+  const mc = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_CARAS, side: THREE.DoubleSide,
+    uniforms: { ...U, hasta }, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const ml = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS_LINEAS, uniforms: { ...U, hasta, color: { value: new THREE.Color(1,1,1) } } });
+  const grupo = new THREE.Group();
+  const malla = new THREE.Mesh(g, mc), lineas = new THREE.LineSegments(gl, ml);
+  grupo.add(malla, lineas);
+  const usados = {}; // índice de color → caras que lo usan
+  for (const f of cs) for (const i of new Set([idxPinta(m, f.c1), idxPinta(m, f.c2)])) usados[i] = (usados[i] || 0) + 1;
+  return { grupo, malla, lineas, hasta, mc, ml, est: estadisticas(m, cs), triCol, usados, col };
+}
+
+// ---------- escena ----------
+const cont = $('escena');
+const render = new THREE.WebGLRenderer({ antialias: true });
+render.outputColorSpace = THREE.LinearSRGBColorSpace;
+render.setScissorTest(true);
+cont.prepend(render.domElement);
+const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 200);
+cam.position.set(4.5, 2.6, 5.5);
+const ctl = new OrbitControls(cam, render.domElement);
+ctl.enableDamping = true;
+const escenas = [new THREE.Scene(), new THREE.Scene()];
+const objs = [null, null];
+const escGrupos = [new THREE.Group(), new THREE.Group()]; // coches y pit stops puestos en el circuito
+escenas.forEach((e, k) => e.add(escGrupos[k]));
+let piezas = [[], []]; // por vista, por objeto: { grupo, coche, pit: [fotogramas] }
+// El cielo se amplía ×4 sin suavizar y se desenfoca (radio en píxeles de consola) para que no compita con el 3D.
+const cielos = {}, imgCielo = {};
+for (const [p, uri] of Object.entries(D.fondos || {})) { const im = new Image(); im.onload = () => { imgCielo[p] = im; hacerCielos(); }; im.src = uri; }
+function hacerCielos() {
+  for (const [p, im] of Object.entries(imgCielo)) {
+    const K = 4, cv = document.createElement('canvas'); cv.width = im.width * K; cv.height = im.height * K;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(im, 0, 0, cv.width, cv.height); // sin desenfocar debajo: así los bordes no se oscurecen
+    if (E.desenfoque > 0) { g.filter = `blur(${E.desenfoque * K}px)`; g.drawImage(im, 0, 0, cv.width, cv.height); }
+    const t = new THREE.CanvasTexture(cv); t.minFilter = t.magFilter = E.desenfoque > 0 ? THREE.LinearFilter : THREE.NearestFilter; t.generateMipmaps = false;
+    cielos[p]?.dispose(); cielos[p] = t;
+  }
+  ponCielos();
+}
+function ponCielos() { escenas.forEach((e, k) => { e.background = E.cielo ? (cielos[MOD[E.slots[k].id].plat] || null) : null; }); }
+
+function rehacer(k, muestras = true) {
+  const s = E.slots[k], m = MOD[s.id];
+  if (objs[k]) { escenas[k].remove(objs[k].grupo); objs[k].grupo.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); }
+  objs[k] = construir(m, s);
+  objs[k].grupo.rotation.y = s.girar * Math.PI / 180;
+  escenas[k].add(objs[k].grupo);
+  aplicarModo(); rotulo(k); ponCielos();
+  if (muestras) pintarMuestras(k);
+}
+// «Pintar a mano»: una muestra por índice de color que usa el modelo; el cambio se guarda en el navegador y en los planos
+function pintarMuestras(k) {
+  const caja = document.querySelector(`#slot${k} .cuerpoPinta`), o = objs[k];
+  if (!caja || !o) return;
+  const s = E.slots[k], m = MOD[s.id], clave = clavePinta(m), p = E.pinta[clave] || {}, base = fnColorBase(m, s.colores);
+  const aHex = c => '#' + c.map(x => Math.round(x * 255).toString(16).padStart(2, '0')).join('');
+  const firma = clave + '|' + s.colores + '|' + Object.keys(o.usados).join(',') + '|' + JSON.stringify(p);
+  if (caja.dataset.firma === firma) return;
+  caja.dataset.firma = firma;
+  caja.innerHTML = `<div class="muestras">${Object.keys(o.usados).map(Number).sort((a, b) => a - b).map(i =>
+    `<label class="m ${p[i] ? 'pintado' : ''}" data-i="${i}" title="Índice ${i}: ${o.usados[i]} caras${p[i] ? ' (pintado a mano; doble clic en el número lo devuelve)' : ''}">
+      <input type="color" value="${p[i] || aHex(base(i))}"><span>${i}·${o.usados[i]}</span></label>`).join('')}</div>
+    <div class="fila" style="margin-top:6px">${clave === 'md_coche' ? '<button class="librea">Librea del jugador</button>' : ''}<button class="borrapinta">Quitar lo pintado</button></div>
+    ${D.referencias?.[m.plat] ? `<img class="ref" src="${D.referencias[m.plat]}" title="Captura en carrera, para comparar">` : ''}
+    <div class="sub">Número·caras. Alt + clic en una cara del modelo abre su color. El coche de Mega Drive comparte pintura con su carrocería y sus ruedas.</div>`;
+  const aplicar = () => { guardarPinta(); E.slots.forEach((t, j) => { if (j < E.vista && clavePinta(MOD[t.id]) === clave) rehacer(j, false); }); };
+  caja.querySelectorAll('.m').forEach(el => {
+    const i = +el.dataset.i, inp = el.querySelector('input');
+    inp.oninput = () => { (E.pinta[clave] ||= {})[i] = inp.value; el.classList.add('pintado'); aplicar(); };
+    inp.onchange = () => { E.slots.forEach((t, j) => j < E.vista && pintarMuestras(j)); };
+    el.querySelector('span').ondblclick = e => { e.preventDefault(); if (E.pinta[clave]) delete E.pinta[clave][i]; aplicar(); E.slots.forEach((t, j) => j < E.vista && pintarMuestras(j)); };
+  });
+  const lb = caja.querySelector('.librea');
+  if (lb) lb.onclick = () => { E.pinta[clave] = { ...LIBREA_JUGADOR }; aplicar(); E.slots.forEach((t, j) => j < E.vista && pintarMuestras(j)); };
+  caja.querySelector('.borrapinta').onclick = () => { delete E.pinta[clave]; aplicar(); E.slots.forEach((t, j) => j < E.vista && pintarMuestras(j)); };
+}
+function aplicarModo() {
+  const todos = [...objs, ...piezas.flat().flatMap(p => [p.coche, ...p.pit])];
+  for (const o of todos) if (o) { o.malla.visible = E.modo !== 'aristas'; o.lineas.visible = E.modo !== 'caras';
+    o.ml.uniforms.color.value.set(E.modo === 'aristas' ? (E.fondo === '#f4f1e8' ? 0x203048 : 0xffffff) : 0x0a0f18); }
+}
+function rotulo(k) {
+  const r = $('rot' + k), s = E.slots[k], m = MOD[s.id], o = objs[k];
+  if (!o || k >= E.vista) { r.style.display = 'none'; return; }
+  r.style.display = 'block';
+  let extra = '';
+  if (m.niveles) extra = ` · ${s.nivel + 1} de ${m.niveles.length}${m.etiquetas ? ' · ' + m.etiquetas[s.nivel] : ''}`;
+  if (m.animacion) extra = ` · fotograma ${s.fotograma + 1} de ${m.partes.length}`;
+  if (m.circuito) extra = ` · ${Math.min(s.hasta + 1, m.partes.length)} de ${m.partes.length} trozos`;
+  const e = o.est, montadas = m.circuito ? e.hastaTrozo[Math.min(s.hasta, m.partes.length - 1)] : e.n;
+  const num = x => x.toLocaleString('es-ES', { useGrouping: 'always' });
+  r.innerHTML = `<div class="plat">${PLAT[m.plat]}</div><div>${m.nombre}${extra}</div>
+    <div class="num">${m.circuito && montadas < e.n ? `${num(montadas)} de ${num(e.n)}` : num(e.n)} caras</div>${m.nota ? `<div class="det">${m.nota}</div>` : ''}
+    <div class="det">${num(e.vert)} vértices${m.plat === 'sn' ? ' compartidos' : ' (cada cara los suyos)'} · ${e.tri} triángulos, ${e.cua} cuadriláteros${e.dam ? ` · ${e.dam} con damero` : ''}</div>
+    <div class="det">ROM: ${m.dir}</div>`;
+}
+// Encuadre: libre (toda la ventana) o cada vista en una caja 4:3 u 8:7. En las cajas la escena se dibuja con la
+// proporción del búfer de la consola (256×224 = 8:7, píxel cuadrado) y luego se estira a la caja: en 4:3, como la tele.
+const ASPECTO = { '43': 4 / 3, '87': 8 / 7 };
+const enCaja = () => E.encuadre !== 'libre';
+function cajas(W, H) {
+  const vw = W / E.vista;
+  return [0, 1].slice(0, E.vista).map(k => {
+    if (!enCaja()) return { x: k * vw, y: 0, w: vw, h: H };
+    const A = ASPECTO[E.encuadre], w = Math.min(vw - 8, (H - 8) * A), h = w / A;
+    return { x: k * vw + (vw - w) / 2, y: (H - h) / 2, w, h };
+  });
+}
+let grande = false; // grabando con V o sacando foto con P: el dibujo pasa a 1920×1080 (en pantalla, encajado sin deformar)
+function tamano() {
+  const w = grande ? 1920 : cont.clientWidth, h = grande ? 1080 : cont.clientHeight;
+  render.setPixelRatio(E.lowres && !enCaja() ? 224 / h : grande ? 1 : window.devicePixelRatio);
+  render.setSize(w, h, false);
+  render.domElement.style.objectFit = grande ? 'contain' : '';
+  render.domElement.classList.toggle('pixel', E.lowres && !enCaja());
+  cam.aspect = enCaja() ? 8 / 7 : (w / E.vista) / h; cam.fov = E.fov; cam.updateProjectionMatrix();
+  cajas(w, h).forEach((c, k) => { const r = $('rot' + k); r.style.left = (c.x + 10) + 'px'; r.style.top = (h - c.y - c.h + 10) + 'px'; r.style.maxWidth = (c.w - 20) + 'px'; });
+  ponCalcos();
+}
+window.addEventListener('resize', tamano);
+
+const reloj = new THREE.Clock();
+const anim = [0, 0];
+let tPit = 0;
+function bucle() {
+  if (rec) return; // grabando con V: manda grabarBucle, a paso fijo
+  requestAnimationFrame(bucle);
+  paso(Math.min(reloj.getDelta(), 0.1));
+}
+function paso(dt) {
+  if (repro) { // viendo una toma: manda ella (y si se está grabando, lo que se ve entra en la grabación)
+    repro.t += dt; const i = Math.floor(repro.t * FPS), F = repro.toma.fotogramas;
+    if (i >= F.length) { ajustesHasta(F, repro.i, F.length - 1); pararRepro(); }
+    else { ajustesHasta(F, repro.i, i); repro.i = i; ponFotograma(F[i]); }
+    muestrear(dt); dibujar(); return;
+  }
+  if (E.escena.pitPlay && (tPit += dt) > 1 / 15) { tPit = 0; E.escena.fotograma++; mostrarPit(); }
+  if (E.escena.conducir) conducir(dt); else if (E.paseo) mover(dt); else { ctl.autoRotate = E.giro; ctl.autoRotateSpeed = E.velGiro; ctl.update(); }
+  // reproducción de pit stop y montaje del circuito
+  for (let k = 0; k < E.vista; k++) {
+    const s = E.slots[k], m = MOD[s.id];
+    if (!s.play) continue;
+    anim[k] += dt;
+    if (m.animacion && anim[k] > 1 / 15) { anim[k] = 0; s.fotograma = (s.fotograma + 1) % m.partes.length; rehacer(k); pintarSlots(false); }
+    if (m.circuito && anim[k] > 1 / 20) { anim[k] = 0; s.hasta = s.hasta >= m.partes.length - 1 ? 0 : s.hasta + 1; objs[k].hasta.value = s.hasta; rotulo(k); pintarSlots(false); }
+  }
+  muestrear(dt);
+  dibujar();
+}
+const rts = [null, null], blitCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const blitMat = [0, 1].map(() => new THREE.MeshBasicMaterial({ depthTest: false, depthWrite: false }));
+const blitEsc = blitMat.map(mt => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mt)); return s; });
+function dibujar() {
+  const pr = render.getPixelRatio(), W = render.domElement.width / pr, H = render.domElement.height / pr;
+  const cs = cajas(W, H);
+  if (!enCaja()) {
+    U.px.value = E.lowres ? 1 : Math.max(1, Math.round(render.domElement.height / 224));
+    render.setClearColor(E.fondo);
+    cs.forEach((c, k) => { render.setViewport(c.x, c.y, c.w, c.h); render.setScissor(c.x, c.y, c.w, c.h); render.render(escenas[k], cam); });
+    return;
+  }
+  // marco alrededor de las cajas
+  render.setViewport(0, 0, W, H); render.setScissor(0, 0, W, H); render.setClearColor('#05080d'); render.clear();
+  cs.forEach((c, k) => {
+    // en resolución de consola, búfer de 256×224 estirado a la caja; si no, a la resolución de la pantalla
+    const rw = E.lowres ? 256 : Math.round(c.w * pr), rh = E.lowres ? 224 : Math.round(c.h * pr), clave = rw + 'x' + rh + E.lowres;
+    if (!rts[k] || rts[k].clave !== clave) {
+      rts[k]?.dispose();
+      const f = E.lowres ? THREE.NearestFilter : THREE.LinearFilter;
+      rts[k] = new THREE.WebGLRenderTarget(rw, rh, { samples: E.lowres ? 0 : 4, minFilter: f, magFilter: f });
+      rts[k].clave = clave; blitMat[k].map = rts[k].texture; blitMat[k].needsUpdate = true;
+    }
+    U.px.value = E.lowres ? 1 : Math.max(1, Math.round(rh / 224));
+    render.setRenderTarget(rts[k]); render.setClearColor(E.fondo); render.render(escenas[k], cam);
+    render.setRenderTarget(null);
+    render.setViewport(c.x, c.y, c.w, c.h); render.setScissor(c.x, c.y, c.w, c.h); render.render(blitEsc[k], blitCam);
+  });
+}
+
+// ---------- paseo: moverse por dentro del modelo (sobre todo los circuitos) ----------
+const teclas = new Set();
+let yaw = 0, pitch = 0, mirando = null;
+const MOV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+window.addEventListener('keydown', e => {
+  if (!(E.paseo || E.escena.conducir) || !MOV.includes(e.code) && !e.code.startsWith('Shift')) return;
+  const t = e.target; if (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/range|checkbox|color/.test(t.type))) return;
+  teclas.add(e.code); e.preventDefault();
+});
+window.addEventListener('keyup', e => teclas.delete(e.code));
+window.addEventListener('blur', () => teclas.clear());
+
+// ---------- V = grabar lo que pasa en pantalla · P = foto ----------
+// Se dibuja a 1920×1080, sin panel ni rótulos, a paso fijo de 1/30 s, y el navegador lo graba en .webm (MediaRecorder).
+let rec = null;
+const capt = document.createElement('canvas'); capt.width = 1920; capt.height = 1080;
+const cx = capt.getContext('2d'); cx.imageSmoothingEnabled = false;
+const marcaRec = document.createElement('div');
+marcaRec.style.cssText = 'position:absolute;top:10px;right:12px;padding:6px 10px;border-radius:6px;background:rgba(150,0,0,.85);color:#fff;font-weight:700;display:none;pointer-events:none;z-index:5';
+cont.appendChild(marcaRec);
+// rótulo de la consola de cada vista: Bangers amarilla con borde negro sobre caja oscura, centrada en su mitad
+const bangers = new FontFace('Bangers', 'url(bangers.ttf)'); bangers.load().then(f => document.fonts.add(f)).catch(() => {});
+function rotularConsolas() {
+  if (E.rotPlat === false) return;
+  cx.save(); cx.font = '56px Bangers, Impact, sans-serif'; cx.textBaseline = 'top'; cx.lineJoin = 'round';
+  for (let k = 0; k < E.vista; k++) {
+    const m = MOD[E.slots[k]?.id]; if (!m) continue;
+    const t = PLAT[m.plat], tw = cx.measureText(t).width, col = 1920 / E.vista, x = k * col + (col - tw) / 2, y = 34;
+    cx.fillStyle = 'rgba(16,16,16,.75)'; cx.fillRect(x - 12, y - 10, tw + 24, 56 + 18);
+    cx.strokeStyle = '#000'; cx.lineWidth = 10; cx.strokeText(t, x, y); cx.fillStyle = '#ffd400'; cx.fillText(t, x, y);
+  }
+  cx.restore();
+}
+function cuadro() { cx.drawImage(render.domElement, 0, 0, 1920, 1080); rotularConsolas(); }
+function avisar(txt, ms = 8000) { const av = $('aviso'); av.textContent = txt; av.style.color = '#ffd34d'; setTimeout(() => { if (av.textContent === txt) { av.textContent = ''; av.style.color = ''; } }, ms); }
+function fecha() { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; }
+function bajarBlob(blob, nombre) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function empezarRec() {
+  if (!window.MediaRecorder || !capt.captureStream) { alert('Este navegador no puede grabar vídeo. Prueba con Chrome, Edge o Firefox.'); return; }
+  const tipo = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+  const flujo = capt.captureStream(0), pista = flujo.getVideoTracks()[0], trozos = [];
+  const mr = new MediaRecorder(flujo, { mimeType: tipo, videoBitsPerSecond: 16e6 });
+  mr.ondataavailable = e => { if (e.data.size) trozos.push(e.data); };
+  rec = { n: 0, t0: performance.now(), mr, trozos }; grande = true; tamano(); marcaRec.style.display = 'block';
+  mr.start(1000);
+  const yo = rec;
+  while (rec === yo) {
+    const espera = yo.t0 + yo.n * 1000 / FPS - performance.now();
+    if (espera > 1) { await new Promise(r => setTimeout(r, espera)); if (rec !== yo) break; }
+    paso(1 / FPS); cuadro(); pista.requestFrame?.(); yo.n++;
+    marcaRec.textContent = `● GRABANDO ${(yo.n / FPS).toFixed(1)} s · V para parar`;
+  }
+}
+function fin() { grande = false; tamano(); marcaRec.style.display = 'none'; reloj.getDelta(); requestAnimationFrame(bucle); }
+async function pararRec() {
+  const yo = rec; rec = null; fin();
+  await new Promise(r => { yo.mr.onstop = r; yo.mr.stop(); });
+  bajarBlob(new Blob(yo.trozos, { type: 'video/webm' }), `virtua-racing_${fecha()}.webm`);
+  avisar(`✔ Vídeo de ${(yo.n / FPS).toFixed(1)} s en tu carpeta de descargas`);
+}
+async function foto() {
+  const antes = grande; grande = true; tamano(); dibujar(); cuadro(); grande = antes; tamano();
+  capt.toBlob(b => { bajarBlob(b, `virtua-racing_${fecha()}.png`); avisar('📷 Foto en tu carpeta de descargas'); }, 'image/png');
+}
+window.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || (e.code !== 'KeyV' && e.code !== 'KeyP')) return;
+  const t = e.target; if (t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && !/range|checkbox|color/.test(t.type))) return;
+  e.preventDefault();
+  if (e.code === 'KeyP') foto(); else if (rec) pararRec(); else empezarRec();
+});
+function orientar() { cam.rotation.set(pitch, yaw, 0, 'YXZ'); }
+function entrarPaseo(bajar = true) {
+  const d = new THREE.Vector3(); cam.getWorldDirection(d);
+  yaw = Math.atan2(-d.x, -d.z); pitch = Math.max(-1.4, Math.min(1.4, Math.asin(d.y)));
+  // se baja al punto que se estaba mirando (el centro de giro), mirando en horizontal hacia donde miraba la cámara
+  if (bajar) { cam.position.set(ctl.target.x, ctl.target.y + 0.05, ctl.target.z); pitch = -0.05; }
+  ctl.enabled = false; cam.near = 0.0005; cam.far = 30; cam.updateProjectionMatrix(); orientar();
+  if (E.suelo) pegarSuelo();
+}
+function salirPaseo() {
+  const d = new THREE.Vector3(); cam.getWorldDirection(d);
+  ctl.target.copy(cam.position).addScaledVector(d, 1); ctl.enabled = true;
+  cam.near = 0.01; cam.far = 200; cam.updateProjectionMatrix(); ctl.update();
+}
+const rayo = new THREE.Raycaster(), ABAJO = new THREE.Vector3(0, -1, 0);
+const ALTURA_BASE = 0.004; // altura de los ojos del piloto con «1» (el circuito mide 4 unidades de largo)
+function pegarSuelo() { // la cámara a la altura elegida sobre lo que tenga debajo (el asfalto)
+  const o = objs[0]; if (!o) return;
+  rayo.set(cam.position.clone().setY(50), ABAJO); rayo.near = 0; rayo.far = 100;
+  const hit = rayo.intersectObject(o.malla, false).find(h => h.point.y < cam.position.y + 0.05) || rayo.intersectObject(o.malla, false)[0];
+  if (hit) cam.position.y = hit.point.y + E.altura * ALTURA_BASE;
+}
+function mover(dt) {
+  const v = E.velPaseo * 0.25 * dt * (teclas.has('ShiftLeft') || teclas.has('ShiftRight') ? 4 : 1);
+  const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)), r = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  let movido = false;
+  const paso = (vec, s) => { cam.position.addScaledVector(vec, s); movido = true; };
+  if (teclas.has('KeyW') || teclas.has('ArrowUp')) paso(f, v);
+  if (teclas.has('KeyS') || teclas.has('ArrowDown')) paso(f, -v);
+  if (teclas.has('KeyA')) paso(r, -v);
+  if (teclas.has('KeyD')) paso(r, v);
+  if (teclas.has('ArrowLeft')) { yaw += 1.6 * dt; orientar(); }
+  if (teclas.has('ArrowRight')) { yaw -= 1.6 * dt; orientar(); }
+  if (teclas.has('KeyQ')) { if (E.suelo) { E.altura = Math.max(0.2, E.altura - 6 * dt); pintarPaseo(); } else paso(new THREE.Vector3(0, 1, 0), -v); movido = true; }
+  if (teclas.has('KeyE')) { if (E.suelo) { E.altura = Math.min(20, E.altura + 6 * dt); pintarPaseo(); } else paso(new THREE.Vector3(0, 1, 0), v); movido = true; }
+  if (movido && E.suelo) pegarSuelo();
+}
+render.domElement.addEventListener('pointerdown', e => {
+  document.activeElement?.blur?.();
+  if (!E.paseo || e.button !== 0) return;
+  mirando = { x: e.clientX, y: e.clientY }; render.domElement.setPointerCapture(e.pointerId);
+});
+render.domElement.addEventListener('pointermove', e => {
+  if (!E.paseo || !mirando) return;
+  yaw -= (e.clientX - mirando.x) * 0.004; pitch = Math.max(-1.4, Math.min(1.4, pitch - (e.clientY - mirando.y) * 0.004));
+  mirando = { x: e.clientX, y: e.clientY }; orientar();
+});
+render.domElement.addEventListener('pointerup', () => { mirando = null; });
+render.domElement.addEventListener('wheel', e => {
+  if (!E.paseo) return; e.preventDefault();
+  const d = new THREE.Vector3(); cam.getWorldDirection(d);
+  if (E.suelo) d.setY(0).normalize();
+  cam.position.addScaledVector(d, -Math.sign(e.deltaY) * E.velPaseo * 0.02); if (E.suelo) pegarSuelo();
+}, { passive: false });
+
+// ---------- escena: coches (y su pit stop) puestos en el circuito ----------
+// Cada consola pone su coche de carrera y su pit stop. Medido en Big Forest: la carretera mide ~1.060 unidades de pista
+// y el coche de Mega Drive ~2.000 de ancho y ~4.090 de largo en las suyas, así que sus objetos van 16 veces más finos
+// que la pista (coche/16 ≈ 256 de largo, casi lo mismo que el de Super Nintendo, 216, que ya está a escala de pista).
+// El pit stop de Mega Drive está en las unidades del coche (lo rodea). Supuesto razonable; el deslizador «Tamaño» ajusta.
+const OBJ_MODELO = { md: { coche: 'md_coche_carrera', pit: 'md_pitstop' }, sn: { coche: 'sn_coche_156', pit: 'sn_pitstop' } };
+const ESC_PLAT = { md: 1 / 16, sn: 1 };
+const yPrev = new WeakMap();
+const esCircuito = k => k < E.vista && !!MOD[E.slots[k].id].circuito;
+function escalaEn(k) { const m = MOD[E.slots[k].id]; return caja(m).esc * ESC_PLAT[m.plat] * E.escena.escala; }
+function rehacerEscena() {
+  for (let k = 0; k < 2; k++) {
+    const g = escGrupos[k];
+    g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); g.clear(); piezas[k] = [];
+    if (!esCircuito(k)) continue;
+    const P = OBJ_MODELO[MOD[E.slots[k].id].plat], sv = f => ({ nivel: 0, fotograma: f, hasta: 9999, colores: 'auto' });
+    for (const o of E.escena.objs) {
+      const grupo = new THREE.Group(), coche = construir(MOD[P.coche], sv(0), { c: [0, 0, 0], esc: 1 }), pit = [];
+      grupo.add(coche.grupo);
+      // cada consola tiene el origen del coche en un sitio (Mega Drive, cerca del morro; Super Nintendo, en el centro):
+      // se centra el coche y se apoya en el suelo; el pit stop se mueve lo mismo para que siga a su alrededor
+      const bc = new THREE.Box3().setFromObject(coche.grupo), cc = bc.getCenter(new THREE.Vector3());
+      const off = new THREE.Vector3(-cc.x, -bc.min.y, -cc.z);
+      coche.grupo.position.add(off);
+      if (o.pit) { const mp = MOD[P.pit]; for (let f = 0; f < mp.partes.length; f++) { const b = construir(mp, sv(f), { c: [0, 0, 0], esc: 1 }); b.grupo.position.add(off); grupo.add(b.grupo); pit.push(b); } }
+      g.add(grupo); piezas[k].push({ grupo, coche, pit });
+    }
+  }
+  colocarEscena(); aplicarModo();
+}
+function sueloEn(k, x, z, yRef) { // el asfalto bajo (x, z): la primera cara casi horizontal por debajo de yRef
+  const o = objs[k]; if (!o) return 0;
+  rayo.set(new THREE.Vector3(x, 50, z), ABAJO); rayo.near = 0; rayo.far = 100;
+  const hs = rayo.intersectObject(o.malla, false).filter(h => Math.abs(h.face.normal.y) > 0.8);
+  if (!hs.length) return yRef ?? 0;
+  return (yRef != null && hs.find(h => h.point.y < yRef + 0.02) || hs[0]).point.y;
+}
+function colocarEscena() {
+  for (let k = 0; k < 2; k++) piezas[k].forEach((p, i) => {
+    const o = E.escena.objs[i]; if (!o) return;
+    const prev = yPrev.get(o) || [], y = sueloEn(k, o.x, o.z, prev[k]); prev[k] = y; yPrev.set(o, prev);
+    p.grupo.position.set(o.x, y, o.z); p.grupo.rotation.y = o.rot * Math.PI / 180; p.grupo.scale.setScalar(escalaEn(k));
+  });
+  mostrarPit();
+}
+function mostrarPit() { for (const v of piezas) for (const p of v) p.pit.forEach((b, f) => { b.grupo.visible = f === E.escena.fotograma % p.pit.length; }); }
+function puntoMirado() {
+  rayo.setFromCamera(new THREE.Vector2(0, 0), cam); rayo.near = 0; rayo.far = Infinity;
+  const h = objs[0] && rayo.intersectObject(objs[0].malla, false)[0];
+  return h ? h.point : ctl.target.clone();
+}
+function nuevoObjeto(pit) {
+  if (!esCircuito(0)) { alert('Primero carga un circuito en la vista de la izquierda.'); return; }
+  const p = puntoMirado(), d = new THREE.Vector3(); cam.getWorldDirection(d);
+  // los coches miran hacia +z en sus coordenadas: se giran para que miren hacia donde mira la cámara
+  E.escena.objs.push({ x: p.x, z: p.z, rot: Math.round((Math.atan2(d.x, d.z) * 180 / Math.PI + 360) % 360), pit });
+  E.escena.sel = E.escena.objs.length - 1; rehacerEscena(); pintarEscena();
+}
+let vel = 0;
+function conducir(dt) {
+  const o = E.escena.objs[E.escena.sel]; if (!o || !esCircuito(0)) return;
+  const e0 = caja(MOD[E.slots[0].id]).esc, vmax = 5500 * e0 * E.velPaseo /* ~300 km/h: la carretera, ~16 m = 1.060 unidades */, t = c => teclas.has(c);
+  if (t('KeyW') || t('ArrowUp')) vel = Math.min(vmax, vel + vmax * 0.6 * dt);
+  else if (t('KeyS') || t('ArrowDown')) vel = Math.max(-vmax * 0.3, vel - vmax * dt);
+  else vel *= Math.pow(0.4, dt);
+  const giro = (t('KeyA') || t('ArrowLeft') ? 1 : 0) - (t('KeyD') || t('ArrowRight') ? 1 : 0);
+  o.rot = (o.rot + giro * 80 * dt * Math.min(1, Math.abs(vel) / (vmax * 0.15)) * Math.sign(vel || 1) + 360) % 360;
+  const a = o.rot * Math.PI / 180, fx = Math.sin(a), fz = Math.cos(a); // adelante = +z del coche
+  o.x += fx * vel * dt; o.z += fz * vel * dt;
+  colocarEscena();
+  // cámara de persecución, detrás y por encima (como la vista 1 del juego)
+  const y = piezas[0][E.escena.sel]?.grupo.position.y ?? 0, D = 800 * e0 * E.escena.dist, H = 220 * e0 * E.escena.alt;
+  cam.position.set(o.x - fx * D, y + H, o.z - fz * D);
+  cam.lookAt(o.x + fx * D * 0.6, y + H * 0.3, o.z + fz * D * 0.6);
+}
+function pintarEscena() {
+  const S = E.escena;
+  $('objetos').innerHTML = S.objs.map((o, i) => `<li data-i="${i}" class="${i === S.sel ? 'sel' : ''}"><span>${o.pit ? '🔧 Coche con pit stop' : '🏎 Coche'} ${i + 1}</span><button data-bor="${i}" title="Quitar">✕</button></li>`).join('');
+  $('objetos').querySelectorAll('li').forEach(li => li.onclick = e => {
+    const i = +li.dataset.i;
+    if (e.target.dataset.bor) { S.objs.splice(i, 1); S.sel = Math.min(S.sel, S.objs.length - 1); if (S.sel < 0 && S.conducir) { S.conducir = false; salirPaseo(); } rehacerEscena(); }
+    else S.sel = i;
+    pintarEscena();
+  });
+  const o = S.objs[S.sel];
+  $('cajaObjeto').style.display = o ? 'block' : 'none';
+  if (o) { $('rotObj').value = Math.round(o.rot); $('vRot').textContent = Math.round(o.rot) + '°'; }
+  $('pitPlay').checked = S.pitPlay; $('conducir').checked = S.conducir;
+  $('distCam').value = S.dist; $('vDist').textContent = S.dist.toFixed(2); $('altCam').value = S.alt; $('vAltC').textContent = S.alt.toFixed(2);
+  $('escObj').value = S.escala; $('vEsc').textContent = S.escala.toFixed(2);
+}
+$('masCoche').onclick = () => nuevoObjeto(false);
+$('masPit').onclick = () => nuevoObjeto(true);
+$('rotObj').oninput = e => { const o = E.escena.objs[E.escena.sel]; if (o) { o.rot = +e.target.value; $('vRot').textContent = o.rot + '°'; colocarEscena(); } };
+$('pitPlay').onchange = e => { E.escena.pitPlay = e.target.checked; };
+$('conducir').onchange = e => {
+  E.escena.conducir = e.target.checked && E.escena.sel >= 0;
+  if (E.escena.conducir) { if (E.paseo) { E.paseo = false; pintarControles(); } vel = 0; ctl.enabled = false; cam.near = 0.0005; cam.far = 30; cam.updateProjectionMatrix(); }
+  else salirPaseo();
+  pintarEscena();
+};
+$('distCam').oninput = e => { E.escena.dist = +e.target.value; pintarEscena(); };
+$('altCam').oninput = e => { E.escena.alt = +e.target.value; pintarEscena(); };
+$('escObj').oninput = e => { E.escena.escala = +e.target.value; pintarEscena(); colocarEscena(); };
+
+// ---------- calco: la captura del juego encima de cada vista ----------
+function ponCalcos() {
+  const w = cont.clientWidth, h = cont.clientHeight;
+  cajas(w, h).forEach((c, k) => {
+    const im = $('calco' + k), ref = D.referencias?.[MOD[E.slots[k].id].plat];
+    if (!E.calco || !ref) { im.style.display = 'none'; return; }
+    if (im.getAttribute('src') !== ref) im.src = ref;
+    Object.assign(im.style, { display: 'block', left: c.x + 'px', top: (h - c.y - c.h) + 'px', width: c.w + 'px', height: c.h + 'px', opacity: E.opCalco });
+  });
+  if (E.vista < 2) $('calco1').style.display = 'none';
+  $('sello').style.display = E.sello ? 'block' : 'none';
+  for (const k of [0, 1]) $('rot' + k).style.visibility = E.rotulos === false ? 'hidden' : '';
+}
+$('rotChk').onchange = e => { E.rotulos = e.target.checked; ponCalcos(); };
+$('platChk').onchange = e => { E.rotPlat = e.target.checked; };
+$('calco').onchange = e => { E.calco = e.target.checked; ponCalcos(); };
+$('opCalco').oninput = e => { E.opCalco = +e.target.value; $('vCalco').textContent = Math.round(E.opCalco * 100) + ' %'; ponCalcos(); };
+$('selloChk').onchange = e => { E.sello = e.target.checked; ponCalcos(); };
+
+// ---------- Alt + clic: qué color tiene esa cara (y abre su muestra para pintarla) · Ctrl + clic: mover el coche ----------
+cont.addEventListener('pointerdown', e => {
+  if (!e.altKey && !e.ctrlKey) return;
+  e.stopPropagation(); e.preventDefault();
+  const b = render.domElement.getBoundingClientRect(), px = e.clientX - b.left, py = b.height - (e.clientY - b.top);
+  const cs = cajas(b.width, b.height), k = cs.findIndex(c => px >= c.x && px < c.x + c.w && py >= c.y && py < c.y + c.h);
+  if (k < 0 || !objs[k]) return;
+  const c = cs[k];
+  rayo.near = 0; rayo.far = Infinity;
+  rayo.setFromCamera(new THREE.Vector2((px - c.x) / c.w * 2 - 1, (py - c.y) / c.h * 2 - 1), cam);
+  const hit = rayo.intersectObject(objs[k].malla, false)[0];
+  if (!hit) return;
+  if (e.ctrlKey) { const o = E.escena.objs[E.escena.sel]; if (o) { o.x = hit.point.x; o.z = hit.point.z; yPrev.delete(o); colocarEscena(); } return; }
+  const m = MOD[E.slots[k].id], [c1, c2] = objs[k].triCol[hit.faceIndex];
+  const i = idxPinta(m, c1);
+  const det = document.querySelector(`#slot${k} .pinta`); if (det) det.open = true;
+  document.querySelectorAll(`#slot${k} .m`).forEach(el => el.classList.toggle('brilla', +el.dataset.i === i || +el.dataset.i === idxPinta(m, c2)));
+  const inp = document.querySelector(`#slot${k} .m[data-i="${i}"] input`);
+  if (inp) { inp.scrollIntoView({ block: 'nearest' }); try { inp.showPicker ? inp.showPicker() : inp.click(); } catch (err) { inp.click(); } }
+}, { capture: true });
+
+// ---------- panel ----------
+const grupos = [...new Set(D.modelos.map(m => m.grupo))];
+function selModelos(sel) {
+  return grupos.map(g => `<optgroup label="${g}">` + D.modelos.filter(m => m.grupo === g).map(m =>
+    `<option value="${m.id}" ${m.id === sel ? 'selected' : ''}>${m.plat === 'md' ? 'MD' : 'SNES'} · ${m.nombre}</option>`).join('') + '</optgroup>').join('');
+}
+function pintarSlots(todo = true) {
+  if (!todo) { // solo los valores que se mueven solos
+    E.slots.forEach((s, k) => { const r = document.querySelector(`#slot${k} .rng`), v = document.querySelector(`#slot${k} .vrng`); const m = MOD[s.id];
+      if (r) { const val = m.animacion ? s.fotograma : m.circuito ? Math.min(s.hasta, m.partes.length - 1) : s.nivel;
+ r.value = val; v.textContent = val + 1; } });
+    return;
+  }
+  $('slots').innerHTML = E.slots.slice(0, E.vista).map((s, k) => {
+    const m = MOD[s.id];
+    let rango = '';
+    if (m.niveles) rango = `<label>${/rivales|coches_carrera/.test(m.id) ? 'Modelo' : 'Nivel de detalle'} <span class="valor vrng">${s.nivel + 1}</span></label><input class="rng" type="range" min="0" max="${m.niveles.length - 1}" value="${s.nivel}">`;
+    if (m.animacion) rango = `<label>Fotograma <span class="valor vrng">${s.fotograma + 1}</span></label><input class="rng" type="range" min="0" max="${m.partes.length - 1}" value="${s.fotograma}"><button class="play">${s.play ? '⏸ Parar' : '▶ Reproducir'}</button>`;
+    if (m.circuito) rango = `<label>Trozos montados <span class="valor vrng">${Math.min(s.hasta, m.partes.length - 1) + 1}</span></label><input class="rng" type="range" min="0" max="${m.partes.length - 1}" value="${Math.min(s.hasta, m.partes.length - 1)}"><button class="play">${s.play ? '⏸ Parar' : '▶ Montar trozo a trozo'}</button>`;
+    return `<div class="slot" id="slot${k}"><b>${E.vista > 1 ? (k ? 'Derecha' : 'Izquierda') : 'Modelo'}</b>
+      <select class="mod">${selModelos(s.id)}</select>${rango}
+      <label>Colores</label><select class="col">${opcionesColor(m).map(([v, t]) => `<option value="${v}" ${v === s.colores ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label>Orientación</label><select class="gir">${[0, 90, 180, 270].map(a => `<option value="${a}" ${a === s.girar ? 'selected' : ''}>Girado ${a}°</option>`).join('')}</select>
+      <details class="pinta" ${s.pintaAbierta ? 'open' : ''}><summary>🎨 Pintar a mano${E.pinta[clavePinta(m)] && Object.keys(E.pinta[clavePinta(m)]).length ? ' (pintado)' : ''}</summary><div class="cuerpoPinta"></div></details></div>`;
+  }).join('');
+  E.slots.slice(0, E.vista).forEach((s, k) => { const d = document.querySelector(`#slot${k} .pinta`); d.ontoggle = () => { s.pintaAbierta = d.open; }; pintarMuestras(k); });
+  E.slots.slice(0, E.vista).forEach((s, k) => {
+    const el = $('slot' + k), m = MOD[s.id];
+    el.querySelector('.mod').onchange = e => { s.id = e.target.value; s.nivel = 0; s.fotograma = 0; s.hasta = 9999; s.colores = 'auto'; s.play = false; rehacer(k); pintarSlots(); rehacerEscena(); ponCalcos(); };
+    el.querySelector('.col').onchange = e => { s.colores = e.target.value; rehacer(k); };
+    el.querySelector('.gir').onchange = e => { s.girar = +e.target.value; objs[k].grupo.rotation.y = s.girar * Math.PI / 180; };
+    const r = el.querySelector('.rng');
+    if (r) r.oninput = e => { const v = +e.target.value; el.querySelector('.vrng').textContent = v + 1;
+      if (m.niveles) { s.nivel = v; rehacer(k); } else if (m.animacion) { s.fotograma = v; rehacer(k); } else { s.hasta = v; objs[k].hasta.value = v; rotulo(k); } };
+    const p = el.querySelector('.play');
+    if (p) p.onclick = () => { s.play = !s.play; if (s.play && m.circuito && s.hasta >= m.partes.length - 1) s.hasta = 0; pintarSlots(); };
+  });
+}
+function pintarControles() {
+  $('v1').classList.toggle('activo', E.vista === 1); $('v2').classList.toggle('activo', E.vista === 2);
+  document.querySelectorAll('[data-modo]').forEach(b => b.classList.toggle('activo', b.dataset.modo === E.modo));
+  $('damero').checked = E.damero; $('luz').checked = E.luz; $('sonado').checked = !!E.sonado; $('lowres').checked = E.lowres; $('giro').checked = E.giro; $('cielo').checked = E.cielo;
+  $('explota').value = E.explota; $('vExp').textContent = E.explota.toFixed(2); $('fondo').value = E.fondo;
+  $('velGiro').value = E.velGiro; $('vGiro').textContent = E.velGiro; $('fov').value = E.fov; $('vFov').textContent = E.fov;
+  U.explota.value = E.explota; U.damero.value = E.damero ? 1 : 0; U.luz.value = E.luz ? 1 : 0; U.sonado.value = E.sonado ? 1 : 0;
+  $('desenfoque').value = E.desenfoque; $('vDes').textContent = E.desenfoque.toFixed(1); $('encuadre').value = E.encuadre;
+  $('paseo').checked = E.paseo; $('suelo').checked = E.suelo; pintarPaseo();
+  $('selloChk').checked = E.sello; $('rotChk').checked = E.rotulos !== false; $('calco').checked = E.calco; $('opCalco').value = E.opCalco; $('vCalco').textContent = Math.round(E.opCalco * 100) + ' %';
+}
+function pintarPaseo() {
+  $('cajaPaseo').style.display = E.paseo ? 'block' : 'none';
+  $('altura').value = E.altura; $('vAlt').textContent = E.altura.toFixed(1); $('velPaseo').value = E.velPaseo; $('vVel').textContent = E.velPaseo.toFixed(1);
+}
+$('desenfoque').oninput = e => { E.desenfoque = +e.target.value; $('vDes').textContent = E.desenfoque.toFixed(1); hacerCielos(); };
+$('encuadre').onchange = e => { E.encuadre = e.target.value; tamano(); };
+$('paseo').onchange = e => { E.paseo = e.target.checked; pintarPaseo(); E.paseo ? entrarPaseo() : salirPaseo(); };
+$('suelo').onchange = e => { E.suelo = e.target.checked; if (E.suelo) pegarSuelo(); };
+$('altura').oninput = e => { E.altura = +e.target.value; pintarPaseo(); if (E.suelo) pegarSuelo(); };
+$('velPaseo').oninput = e => { E.velPaseo = +e.target.value; pintarPaseo(); };
+$('v1').onclick = () => { E.vista = 1; todo(); };
+$('v2').onclick = () => { E.vista = 2; todo(); };
+document.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { E.modo = b.dataset.modo; pintarControles(); aplicarModo(); });
+$('damero').onchange = e => { E.damero = e.target.checked; pintarControles(); };
+$('luz').onchange = e => { E.luz = e.target.checked; pintarControles(); };
+$('sonado').onchange = e => { E.sonado = e.target.checked; pintarControles(); };
+$('lowres').onchange = e => { E.lowres = e.target.checked; tamano(); };
+$('cielo').onchange = e => { E.cielo = e.target.checked; ponCielos(); };
+$('explota').oninput = e => { E.explota = +e.target.value; pintarControles(); };
+$('fondo').onchange = e => { E.fondo = e.target.value; aplicarModo(); };
+$('giro').onchange = e => { E.giro = e.target.checked; };
+$('velGiro').oninput = e => { E.velGiro = +e.target.value; $('vGiro').textContent = E.velGiro; };
+$('fov').oninput = e => { E.fov = +e.target.value; $('vFov').textContent = E.fov; tamano(); };
+function distancia() { return (TAM * 0.6) / Math.tan(E.fov * Math.PI / 360) / Math.min(1, cam.aspect); }
+function ponCamara(p) { if (E.paseo || E.escena.conducir) { E.paseo = false; E.escena.conducir = false; salirPaseo(); pintarControles(); pintarEscena(); } const v = new THREE.Vector3(...p).normalize().multiplyScalar(distancia()); ctl.target.set(0, 0, 0); cam.position.copy(v); ctl.update(); }
+$('encuadrar').onclick = () => ponCamara([4.5, 2.6, 5.5]);
+$('frente').onclick = () => ponCamara([0, 0.15, 1]);
+$('lateral').onclick = () => ponCamara([1, 0.15, 0]);
+$('arriba').onclick = () => ponCamara([0, 1, 0.001]);
+
+// ---------- planos ----------
+let planos = [];
+try { planos = JSON.parse(localStorage.getItem('vr_planos') || '[]'); } catch (e) {}
+function guardarLocal() { try { localStorage.setItem('vr_planos', JSON.stringify(planos)); } catch (e) {} }
+function fotoPlano() {
+  return { nombre: `Plano ${planos.length + 1}`, fecha: new Date().toISOString(),
+    vista: E.vista, modo: E.modo, damero: E.damero, luz: E.luz, sonado: !!E.sonado, lowres: E.lowres, explota: E.explota, fondo: E.fondo,
+    giro: E.giro, velGiro: E.velGiro, fov: E.fov, cielo: E.cielo, desenfoque: E.desenfoque, encuadre: E.encuadre,
+    paseo: E.paseo, suelo: E.suelo, altura: E.altura, velPaseo: E.velPaseo, sello: E.sello, rotulos: E.rotulos !== false, calco: E.calco, opCalco: E.opCalco,
+    escena: { ...E.escena, conducir: false, objs: E.escena.objs.map(o => ({ ...o })) },
+    camara: { posicion: cam.position.toArray(), objetivo: objetivoCamara().toArray() },
+    pinta: Object.fromEntries(E.slots.slice(0, E.vista).map(s => clavePinta(MOD[s.id])).filter(c => E.pinta[c]).map(c => [c, { ...E.pinta[c] }])),
+    slots: E.slots.slice(0, E.vista).map(s => ({ id: s.id, nivel: s.nivel, fotograma: s.fotograma, hasta: s.hasta, colores: s.colores, girar: s.girar })) };
+}
+function objetivoCamara() { if (!E.paseo) return ctl.target.clone(); const d = new THREE.Vector3(); cam.getWorldDirection(d); return cam.position.clone().addScaledVector(d, 0.1); }
+function irPlano(p) {
+  if (E.paseo || E.escena.conducir) { E.paseo = false; E.escena.conducir = false; salirPaseo(); }
+  E.escena = { objs: [], sel: -1, escala: 1, pitPlay: false, dist: 1, alt: 1, fotograma: 0, ...(p.escena || {}), conducir: false };
+  E.escena.objs = E.escena.objs.map(o => ({ ...o }));
+  Object.assign(E, { sello: !!p.sello, rotulos: p.rotulos !== false, calco: !!p.calco, opCalco: p.opCalco ?? 0.5 });
+  Object.assign(E, { vista: p.vista, modo: p.modo, damero: p.damero, luz: p.luz, sonado: !!p.sonado, lowres: p.lowres, explota: p.explota, fondo: p.fondo, giro: p.giro, velGiro: p.velGiro, fov: p.fov, cielo: !!p.cielo,
+    desenfoque: p.desenfoque ?? 0.6, encuadre: p.encuadre || 'libre', suelo: p.suelo ?? true, altura: p.altura ?? 1, velPaseo: p.velPaseo ?? 1 });
+  if (p.pinta) { Object.assign(E.pinta, p.pinta); guardarPinta(); }
+  p.slots.forEach((s, k) => E.slots[k] = { ...s, play: false });
+  hacerCielos(); todo();
+  cam.position.fromArray(p.camara.posicion); ctl.target.fromArray(p.camara.objetivo);
+  if (p.paseo) { cam.lookAt(ctl.target); E.paseo = true; entrarPaseo(false); cam.position.fromArray(p.camara.posicion); pintarControles(); }
+  else ctl.update();
+}
+function pintarPlanos() {
+  const op = planos.map((p, i) => `<option value="${i}">${p.nombre}</option>`).join('');
+  const a = $('viajeA').value, b = $('viajeB').value;
+  $('viajeA').innerHTML = op; $('viajeB').innerHTML = op;
+  if (planos.length) { $('viajeA').value = a && planos[+a] ? a : 0; $('viajeB').value = b && planos[+b] ? b : planos.length - 1; }
+  $('planos').innerHTML = planos.map((p, i) => `<li><span title="${p.slots.map(s => s.id).join(' / ')}">${p.nombre} · ${p.slots.map(s => MOD[s.id]?.plat === 'md' ? 'MD' : 'SNES').join(' + ')}</span>
+    <button data-ir="${i}">Ir</button><button data-ren="${i}">✎</button><button data-bor="${i}">✕</button></li>`).join('');
+  $('planos').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irPlano(planos[+b.dataset.ir]));
+  $('planos').querySelectorAll('[data-ren]').forEach(b => b.onclick = () => { const p = planos[+b.dataset.ren], n = prompt('Nombre del plano', p.nombre); if (n) { p.nombre = n; guardarLocal(); pintarPlanos(); } });
+  $('planos').querySelectorAll('[data-bor]').forEach(b => b.onclick = () => { if (confirm('¿Borrar este plano?')) { planos.splice(+b.dataset.bor, 1); guardarLocal(); pintarPlanos(); } });
+}
+$('guardar').onclick = () => { planos.push(fotoPlano()); guardarLocal(); pintarPlanos(); };
+function bajar(datos, nombre) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' }));
+  a.download = nombre; a.click();
+}
+$('descargar').onclick = () => bajar({ planos }, 'planos_visor.json');
+
+// ---------- tomas: lo que se graba para los clips ----------
+// Una toma = el plano del principio (base: modelos, colores, encuadre, escena) + un fotograma cada 1/30 s con la cámara
+// (posición y punto mirado), los coches (x, z, giro), el fotograma del pit stop y, por vista, trozos montados y fotograma.
+const FPS = 30;
+let tomas = [], grab = null, repro = null;
+try { tomas = JSON.parse(localStorage.getItem('vr_tomas') || '[]'); } catch (e) {}
+function guardarTomas() { try { localStorage.setItem('vr_tomas', JSON.stringify(tomas)); } catch (e) { alert('No caben más tomas en este navegador: descárgalas y borra alguna.'); } }
+const r5 = x => Math.round(x * 1e5) / 1e5;
+function muestra() {
+  const d = new THREE.Vector3(); cam.getWorldDirection(d);
+  const t = cam.position.clone().addScaledVector(d, 0.1);
+  return { c: [...cam.position.toArray(), ...t.toArray()].map(r5),
+    o: E.escena.objs.map(o => [r5(o.x), r5(o.z), Math.round(o.rot * 10) / 10]),
+    p: E.escena.fotograma, s: E.slots.slice(0, E.vista).map(s => [s.hasta, s.fotograma]) };
+}
+// mapa: qué vista de la toma va en cada vista de ahora (el render dibuja una sola: [k])
+function ponFotograma(f, mapa = [0, 1]) {
+  cam.position.set(f.c[0], f.c[1], f.c[2]); cam.lookAt(f.c[3], f.c[4], f.c[5]);
+  if (f.o) { f.o.forEach(([x, z, r], i) => { const o = E.escena.objs[i]; if (o) { o.x = x; o.z = z; o.rot = r; } }); colocarEscena(); }
+  if (f.p != null && f.p !== E.escena.fotograma) { E.escena.fotograma = f.p; mostrarPit(); }
+  if (f.s) mapa.forEach((j, k) => {
+    const v = f.s[j], s = E.slots[k]; if (!v || !s || !objs[k] || k >= E.vista) return;
+    if (v[0] !== s.hasta) { s.hasta = v[0]; objs[k].hasta.value = v[0]; }
+    if (v[1] !== s.fotograma && MOD[s.id].animacion) { s.fotograma = v[1]; rehacer(k, false); }
+  });
+}
+// Ajustes de imagen que se pueden cambiar EN MITAD de una toma (un vuelo y después otro fondo): cada fotograma en que cambian lleva «a» con todos ellos; al repetir o renderizar se aplica el último visto.
+const AJ = ['modo', 'damero', 'luz', 'sonado', 'explota', 'fondo', 'cielo', 'desenfoque', 'fov'];
+function ajustes() { return Object.fromEntries(AJ.map(k => [k, E[k]])); }
+function ponAjustes(a) {
+  const c = AJ.filter(k => k in a && a[k] !== E[k]); if (!c.length) return;
+  c.forEach(k => E[k] = a[k]);
+  if (c.includes('desenfoque')) hacerCielos();
+  if (c.includes('cielo') || c.includes('desenfoque')) ponCielos();
+  if (c.includes('fov')) { cam.fov = E.fov; cam.updateProjectionMatrix(); }
+  pintarControles(); aplicarModo();
+}
+// aplica el último «a» entre los fotogramas desde (sin incluir) y hasta (incluido): así no se pierde un cambio
+// aunque la reproducción o el render (--tirones) se salten fotogramas
+function ajustesHasta(F, desde, hasta) {
+  for (let j = hasta; j > desde; j--) if (F[j]?.a) { ponAjustes(F[j].a); return; }
+}
+function muestrear(dt) { // grabando: una muestra cada 1/30 s de tiempo real
+  if (!grab) return;
+  grab.t += dt; grab.cerca = Math.min(grab.cerca, cam.near); grab.lejos = Math.max(grab.lejos, cam.far);
+  while (grab.f.length <= grab.t * FPS) {
+    const m = muestra(), a = JSON.stringify(ajustes());
+    if (a !== grab.aj) { m.a = JSON.parse(a); grab.aj = a; }
+    grab.f.push(m);
+  }
+  $('grabar').textContent = `⏹ Parar (${grab.t.toFixed(1)} s)`;
+}
+function baseDe(t) { // el plano del principio, sin nada que se mueva solo
+  const b = JSON.parse(JSON.stringify(t.base));
+  b.paseo = false; b.giro = false; b.escena = { ...(b.escena || {}), pitPlay: false, conducir: false };
+  return b;
+}
+// ▶ con «Grabar toma» encendido: la toma (un viaje, otra
+// grabación) se repite DENTRO de la grabación. Si la grabación acaba de empezar (< 1 s), arranca en el plano de esa
+// toma; si no, la toma se encadena sobre lo que hay en pantalla (solo su cámara y sus cambios). Al acabar, la
+// grabación sigue: cambia el fondo, el damero, gira… y «⏹ Parar».
+function reproducir(t) {
+  const encadenar = grab && grab.t >= 1;
+  if (!encadenar) {
+    irPlano(baseDe(t));
+    if (grab) { grab.t = 0; grab.f = []; grab.base = fotoPlano(); grab.aj = JSON.stringify(ajustes()); grab.cerca = t.cerca || 0.01; grab.lejos = t.lejos || 200; }
+  }
+  ctl.enabled = false;
+  cam.near = Math.min(cam.near, t.cerca || 0.01); cam.far = Math.max(cam.far, t.lejos || 200); cam.updateProjectionMatrix();
+  repro = { toma: t, t: 0, i: 0 }; ajustesHasta(t.fotogramas, -1, 0); ponFotograma(t.fotogramas[0]);
+}
+function pararRepro() {
+  const f = repro.toma.fotogramas.at(-1); repro = null;
+  cam.near = 0.01; cam.far = 200; cam.updateProjectionMatrix();
+  ctl.target.set(f.c[3], f.c[4], f.c[5]); ctl.enabled = true;
+}
+$('grabar').onclick = () => {
+  if (repro) pararRepro();
+  if (!grab) { grab = { t: 0, f: [], base: fotoPlano(), aj: JSON.stringify(ajustes()), cerca: cam.near, lejos: cam.far }; $('grabar').classList.add('activo'); return; }
+  const g = grab; grab = null; $('grabar').classList.remove('activo'); $('grabar').textContent = '⏺ Grabar toma';
+  if (g.f.length < 2) return;
+  const n = prompt('Nombre de la toma', `Toma ${tomas.length + 1}`); if (n === null) return;
+  tomas.push({ nombre: n || `Toma ${tomas.length + 1}`, tipo: 'grabada', fps: FPS, juego: !!g.base.calco,
+    cerca: g.cerca, lejos: g.lejos, base: g.base, fotogramas: g.f });
+  guardarTomas(); pintarTomas();
+};
+$('viaje').onclick = () => {
+  const A = planos[+$('viajeA').value], B = planos[+$('viajeB').value], seg = Math.max(0.5, +$('viajeSeg').value || 4);
+  if (!A || !B || A === B) { alert('Elige dos planos distintos (guárdalos antes con «★ Guardar plano»).'); return; }
+  const V = a => new THREE.Vector3(...a), pa = V(A.camara.posicion), pb = V(B.camara.posicion);
+  const da = V(A.camara.objetivo).sub(pa).normalize(), db = V(B.camara.objetivo).sub(pb).normalize();
+  const n = Math.round(seg * FPS) + 1, f = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), s = t * t * (3 - 2 * t); // suave al salir y al llegar
+    const p = pa.clone().lerp(pb, s), d = da.clone().lerp(db, s);
+    if (d.lengthSq() < 1e-8) d.copy(i < n / 2 ? da : db);
+    const o = p.clone().addScaledVector(d.normalize(), 0.1);
+    f.push({ c: [...p.toArray(), ...o.toArray()].map(r5) });
+  }
+  const bajo = A.paseo || B.paseo || (A.escena?.objs?.length > 0);
+  tomas.push({ nombre: `${A.nombre} → ${B.nombre}`, tipo: 'viaje', fps: FPS, juego: !!A.calco,
+    cerca: bajo ? 0.0005 : 0.01, lejos: bajo ? 30 : 200, base: A, fotogramas: f });
+  guardarTomas(); pintarTomas();
+};
+function pintarTomas() {
+  $('tomas').innerHTML = tomas.map((t, i) => `<li><span title="${t.tipo === 'viaje' ? 'Viaje entre planos' : 'Grabada'}">${t.nombre} · ${(t.fotogramas.length / t.fps).toFixed(1)} s</span>
+    <button data-ver="${i}" title="Verla aquí">▶</button>
+    <button data-ren="${i}" title="Renombrar">✎</button><button data-bor="${i}" title="Borrar">✕</button></li>`).join('');
+  const en = (a, fn) => $('tomas').querySelectorAll(`[data-${a}]`).forEach(b => b.onclick = () => fn(tomas[+b.dataset[a]], +b.dataset[a]));
+  en('ver', t => reproducir(t));
+  en('jue', t => { t.juego = !t.juego; guardarTomas(); pintarTomas(); });
+  en('ren', t => { const n = prompt('Nombre de la toma', t.nombre); if (n) { t.nombre = n; guardarTomas(); pintarTomas(); } });
+  en('bor', (t, i) => { if (confirm(`¿Borrar «${t.nombre}»?`)) { tomas.splice(i, 1); guardarTomas(); pintarTomas(); } });
+}
+
+$('copiar').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify({ planos }, null, 1)); $('copiar').textContent = 'Copiado ✓'; setTimeout(() => $('copiar').textContent = 'Copiar', 1500); } catch (e) { alert('No se pudo copiar'); } };
+
+function todo() { pintarControles(); pintarSlots(); for (let k = 0; k < 2; k++) if (k < E.vista) rehacer(k); else rotulo(k); rehacerEscena(); pintarEscena(); tamano(); aplicarModo(); }
+todo(); pintarPlanos(); pintarTomas(); ponCamara([4.5, 2.6, 5.5]);
+if (location.hash.startsWith('#plano=')) { try { irPlano(JSON.parse(decodeURIComponent(location.hash.slice(7)))); } catch (e) { console.error('plano de la dirección', e); } }
+bucle();
+$('olvidar').onclick = async () => { if (confirm('¿Olvidar las ROMs guardadas en este navegador? Te las volverá a pedir.')) { await window.olvidarRoms(); location.reload(); } };
+window.VISOR = { E, cam, ctl, objs, irPlano, fotoPlano, rehacer, THREE, caja: id => caja(MOD[id]), mover, pegarSuelo, entrarPaseo, salirPaseo,
+  rehacerEscena, colocarEscena, conducir, piezas: () => piezas, nuevoObjeto, tomas: () => tomas, reproducir, muestra, ponFotograma,
+  teclas, dibujar: () => { if (!E.paseo) ctl.update(); dibujar(); } };
+</script>
+</body>
+</html>
