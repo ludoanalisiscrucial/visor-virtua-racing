@@ -1,7 +1,7 @@
 <table><tr>
 <td><a href="https://www.youtube.com/@ludoanalisiscrucial"><img src="recursos/logo-ludoanalisis-crucial.png" width="64" alt="LudoAnálisis Crucial"></a></td>
 <td>Una herramienta de <b><a href="https://www.youtube.com/@ludoanalisiscrucial">LudoAnálisis Crucial</a></b>, el canal de análisis técnico de videojuegos retro.<br>
-🎬 <a href="https://www.youtube.com/@ludoanalisiscrucial">Ver el vídeo: Virtua Racing en Mega Drive y en Super Nintendo</a> · 📺 <a href="https://www.youtube.com/@ludoanalisiscrucial?sub_confirmation=1">Suscríbete al canal</a></td>
+🎬 <a href="https://youtu.be/g_fQOmxTeCQ">Ver el vídeo: El port IMPOSIBLE de Virtua Racing en Super Nintendo</a> · 📺 <a href="https://www.youtube.com/@ludoanalisiscrucial?sub_confirmation=1">Suscríbete al canal</a></td>
 </tr></table>
 
 # Visor 3D de Virtua Racing: Mega Drive frente a Super Nintendo
